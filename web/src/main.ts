@@ -13,7 +13,7 @@ type Row = (typeof seed)[number];
 })
 class App {
   preview =
-    location.hostname.endsWith('.vercel.app') || location.protocol === 'file:' || location.port === '4201';
+    location.protocol === 'file:' || (location.hostname === 'localhost' && location.port === '4201');
   rows: Row[] = this.preview ? JSON.parse(sessionStorage.getItem('rows') || 'null') || seed : [];
   filter = 'All';
   query = '';
@@ -119,15 +119,33 @@ class App {
     this.drawer.nativeElement.close();
     this.lastFocus?.focus();
   }
+  waking = false;
+  // Only retry initial workspace reads. Never automatically replay a write.
+  private async initialRows() {
+    const deadline = Date.now() + 100_000;
+    for (;;) {
+      try {
+        return await this.api();
+      } catch (error) {
+        if (this.rows.length || this.panel || Date.now() >= deadline ||
+            (error instanceof Response && error.status < 500)) throw error;
+        this.waking = true;
+        await new Promise(resolve => setTimeout(resolve, 4000));
+      }
+    }
+  }
   async load() {
+    const timer = setTimeout(() => this.waking = true, 3500);
     this.loading = true;
     this.issue = '';
     try {
-      if (!this.preview) this.rows = await this.api();
+      if (!this.preview) this.rows = await this.initialRows();
       this.page = 0;
     } catch {
       this.issue = 'Could not load cases. Check your role and password or retry.';
     } finally {
+      clearTimeout(timer);
+      this.waking = false;
       this.loading = false;
     }
   }
@@ -207,7 +225,7 @@ class App {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user: this.role, password: this.password }),
     });
-    if (!res.ok) throw Error();
+    if (!res.ok) throw res;
     return 'Bearer ' + (await res.json()).token;
   }
   async api(command?: object): Promise<Row[]> {
@@ -222,7 +240,7 @@ class App {
           }
         : { headers: { Authorization } },
     );
-    if (!response.ok) throw Error();
+    if (!response.ok) throw response;
     return response.json();
   }
   async open(r?: Row) {

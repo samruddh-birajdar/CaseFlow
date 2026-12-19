@@ -1118,3 +1118,8 @@ em {
     font-size: clamp(16px, 5vw, 21px);
   }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading svg { animation: spin 1.2s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+}

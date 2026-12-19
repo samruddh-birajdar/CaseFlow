@@ -1,6 +1,6 @@
 # CaseFlow
 
-[Spring Boot + Angular](https://caseflow-sb24.onrender.com) · [Browser-only preview](https://caseflow-sb24.vercel.app)
+[Spring Boot + Angular](https://caseflow-sb24.onrender.com) · [Live application](https://caseflow-sb24.vercel.app)
 
 ![Case board with maker and checker workflow stages](docs/workspace.png)
 
@@ -13,7 +13,7 @@ Create a dispute as Maker, add an investigation note and submit it for review. C
 * POST /token accepts JSON containing user (maker or checker) and password. It returns a signed bearer token with a 15-minute expiry. Signing keys rotate on process restart.
 * Spring Security requires a bearer token for /api. Server rules restrict creation and review to the maker and resolution to a different checker. A role violation returns 403. A skipped or repeated transition returns 409.
 * POST /api accepts {"id":"CF-1200","title":"Refund","amount":125,"action":"create"}. Subsequent commands use action Review or Resolved and a nonblank note. GET /api/CF-1200/history returns the append-only application audit trail. The database administrator can still change records.
-* In private mode, set DEMO_ENABLED=false plus distinct bcrypt hashes in MAKER_HASH and CHECKER_HASH. The two configured users share a persistent workspace. Use separate passwords. Demo mode explicitly skips password checks and allocates one workspace per browser session. Do not expose private credentials in the browser preview.
+* In private mode, set DEMO_ENABLED=false plus distinct bcrypt hashes in MAKER_HASH and CHECKER_HASH. The two configured users share a persistent workspace. Use separate passwords. Demo mode explicitly skips password checks and allocates one workspace per browser session. Do not expose private credentials in a public sandbox.
 
 ## SLA recovery
 
@@ -32,7 +32,7 @@ mvn -Dtest=DeskTest,PostgresIT test
 k6 run load.js
 ```
 
-The public Render instance and default Docker image use embedded H2, reset on restart and support at most 200 records per workspace. The Vercel preview uses browser storage and does not exercise backend controls. Use only synthetic data. For PostgreSQL set DB_URL (JDBC), DB_USER and DB_PASSWORD, or use the local Compose file below. Integration tests require Docker. k6 targets the local sandbox only.
+The public Render instance and default Docker image use embedded H2, reset on restart and support at most 200 records per workspace. Vercel serves Angular and forwards API requests to this Render service through same-origin rewrites. Allow about a minute for the first request after inactivity. The browser-only mode is limited to local previews. Use only synthetic data. For PostgreSQL set DB_URL (JDBC), DB_USER and DB_PASSWORD, or use the local Compose file below. Integration tests require Docker. k6 targets the local sandbox only.
 
 ```sh
 export DB_PASSWORD="$(openssl rand -hex 24)"
@@ -44,3 +44,7 @@ Keep the same password when reusing the database volume. For production, replace
 ## Local test run
 
 See [k6 output](benchmarks/k6.txt). Ten virtual users against a loopback Spring Boot server with PostgreSQL 15. Synthetic, short functional load test. No external dependencies in the request path beyond PostgreSQL. These numbers do not predict hosted capacity.
+
+## Vercel deployment
+
+Deploy the web directory using web/vercel.json. It includes the build command and routing rules. If deploying the compiled dist/desk/browser directory directly, copy only the rewrites and headers into its vercel.json. Keep the Render destination fixed to your own service.

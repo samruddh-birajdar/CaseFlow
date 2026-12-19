@@ -70,7 +70,7 @@
   }
   @if (loading) {
     <div class="loading" role="status">
-      <svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg> Loading workspace…
+      <svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg> {{ waking ? 'Starting the demo server. This can take about a minute…' : 'Loading workspace…' }}
     </div>
   } @else if (tab === 2) {
     <article class="report">

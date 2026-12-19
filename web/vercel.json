@@ -1,1 +1,48 @@
-{"buildCommand":"npm run build","outputDirectory":"dist/desk/browser","framework":null}
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist/desk/browser",
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/api",
+      "destination": "https://caseflow-sb24.onrender.com/api"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://caseflow-sb24.onrender.com/api/:path*"
+    },
+    {
+      "source": "/token",
+      "destination": "https://caseflow-sb24.onrender.com/token"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/api",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/api/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    },
+    {
+      "source": "/token",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ]
+}
