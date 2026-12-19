@@ -2,6 +2,8 @@
 
 [Spring Boot + Angular](https://caseflow-sb24.onrender.com) · [Browser-only preview](https://caseflow-sb24.vercel.app)
 
+![Case board with maker and checker workflow stages](docs/workspace.png)
+
 ## Financial dispute review with maker-checker controls
 
 Create a dispute as Maker, add an investigation note and submit it for review. Choose Checker, reopen the case and enter a decision. The history shows each recorded actor and action. The public sandbox lets one visitor try both simulated identities with synthetic data only.

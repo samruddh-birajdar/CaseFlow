@@ -1,33 +1,425 @@
-<header><nav><b><i>C</i> CaseFlow</b><span>{{preview?'Browser preview':'Spring Boot'}} · Synthetic data</span></nav></header>
-<main>
-<small>OPERATIONS &nbsp; / &nbsp; WORKSPACE</small>
-<section><h1>Dispute queue</h1><button (click)="open()">＋ New case</button></section>
-<div class="stats">
-@for(s of statuses.slice(1);track s){
-<button [class.active]="filter===s" (click)="filter=filter===s?'All':s"><span>{{s}}</span><strong>{{count(s)}}</strong><em>{{count(s)}} of {{rows.length}} records</em><div><div [style.width.%]="100*count(s)/(rows.length||1)"></div></div></button>
-}
-</div>
-@if(!preview){
-<details open><summary>Case access · {{role}}</summary>
-<p>Public sandbox roles simulate separate users. A password is required for private deployments.</p>
-<select aria-label="Role" [(ngModel)]="role"><option value="maker">Maker · create and review</option><option value="checker">Checker · resolve</option></select>
-<input type="password" aria-label="Password" [(ngModel)]="password" placeholder="Password for private mode">
-<button (click)="load()">Load cases</button></details>}
-<article>
-<section><input type="search" placeholder="Search by reference or issue" [(ngModel)]="query" aria-label="Search">
-<select aria-label="Status" [(ngModel)]="filter">@for(s of statuses;track s){<option>{{s}}</option>}</select><button class="light" (click)="export()">↓ CSV</button></section>
-<div class="scroll"><table><thead><tr><th>Reference</th><th>Issue</th><th>Amount</th><th>Status</th><th></th></tr></thead>
-<tbody>@for(r of shown;track r.id){
-<tr (click)="open(r)"><td>{{r.id}}</td><td>{{r.title}}</td><td>₹{{r.amount|number}}</td><td><span [class]="r.status">{{r.status}}</span></td><td><button class="light" [attr.aria-label]="'Open '+r.id">↗</button></td></tr>
-}@empty{<tr><td colspan="5">No matching records</td></tr>}</tbody></table></div>
-<footer>{{shown.length}} of {{rows.length}} records · INR</footer></article>
-@if(!creating&&!current){<p role="status">{{message}}</p>}
-@if(creating||current){
-<aside><form (ngSubmit)="save()">
-<section><h2>{{current?.id||'New case'}}</h2><button class="light" type="button" (click)="close()" [disabled]="busy">Close</button></section>
-@if(current;as row){<h3>{{row.title}} · ₹{{row.amount|number}}</h3><p>{{row.status}} · {{row.note||'No updates yet'}}</p>}
-@if(creating){<label>Issue<input name="title" maxlength="60" [(ngModel)]="title"></label>}
-@if(creating){<label>Amount in whole rupees<input type="number" name="amount" [(ngModel)]="amount"></label><button [disabled]="busy">Create case</button>}@else if(current?.status!=='Resolved'){<label>Review note<input maxlength="100" [formControl]="review"></label><button [disabled]="busy">{{current?.status==='Open'?'Send for review':'Resolve case'}}</button>}
-@for(event of history; track $index){<p>{{event.actor}} · {{event.action}} · {{event.note}}</p>}<p role="alert">{{message}}</p>
-</form></aside>}
+<header>
+  <nav class="wrap">
+    <button class="brand" (click)="setTab(0)"><img src="mark.svg" alt="" />CaseFlow</button>
+    <div class="navlinks">
+      <button [class.selected]="tab === 0" (click)="setTab(0)">
+        <svg aria-hidden="true"><use href="icons.svg#inbox" /></svg> Case queue
+      </button>
+      <button [class.selected]="tab === 1" (click)="setTab(1)">
+        <svg aria-hidden="true"><use href="icons.svg#clipboard-check" /></svg> Review
+        <b class="badge">{{ subset('Review').length }}</b>
+      </button>
+      <button [class.selected]="tab === 2" (click)="setTab(2)">
+        <svg aria-hidden="true"><use href="icons.svg#chart-no-axes-column" /></svg> Reports
+      </button>
+    </div>
+    <div class="tools">
+      <span class="env">Sandbox</span
+      ><button aria-label="Help" title="Help" (click)="show('help')">
+        <svg aria-hidden="true"><use href="icons.svg#circle-help" /></svg>
+      </button>
+      <button class="user" aria-label="Change role" (click)="access()">
+        <b>{{ role === 'maker' ? 'MK' : 'CK' }}</b
+        ><span>{{ role }}</span
+        ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+      </button>
+    </div>
+  </nav>
+</header>
+<main class="wrap">
+  <section class="head">
+    <div>
+      <h1>{{ tab === 0 ? 'Dispute queue' : tab === 1 ? 'Pending review' : 'Dispute report' }}</h1>
+      <p>
+        {{
+          tab === 0
+            ? 'Track disputes from intake through final resolution.'
+            : tab === 1
+              ? 'Cases awaiting a decision from a checker.'
+              : 'Current workspace totals by status, in Indian rupees.'
+        }}
+      </p>
+    </div>
+    <div class="actions">
+      @if (tab === 2) {
+        <button class="primary" (click)="reset(); export()" [disabled]="!rows.length">
+          <svg aria-hidden="true"><use href="icons.svg#download" /></svg> Export all
+        </button>
+      } @else {
+        @if (tab === 1) {
+          <button class="outline" (click)="access()">
+            <svg aria-hidden="true"><use href="icons.svg#users-round" /></svg> Change role
+          </button>
+        }
+        <button class="primary" [disabled]="loading || !rows.length" (click)="open()">
+          <svg aria-hidden="true"><use href="icons.svg#plus" /></svg> New case
+        </button>
+      }
+    </div>
+  </section>
+  @if (!panel && message) {
+    <div class="notice" role="status">
+      <svg aria-hidden="true"><use href="icons.svg#circle-check" /></svg> {{ message
+      }}<button (click)="message = ''" aria-label="Dismiss">
+        <svg aria-hidden="true"><use href="icons.svg#x" /></svg>
+      </button>
+    </div>
+  }
+  @if (!panel && issue) {
+    <div class="notice error" role="alert">{{ issue }}<button (click)="load()">Retry</button></div>
+  }
+  @if (loading) {
+    <div class="loading" role="status">
+      <svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg> Loading workspace…
+    </div>
+  } @else if (tab === 2) {
+    <article class="report">
+      <h2>Disputed amount</h2>
+      <strong>{{ money(sum('All')) }}</strong>
+      @for (s of statuses.slice(1); track s) {
+        <button (click)="setTab(0); choose(s)">
+          <div>
+            <span class="pill" [class]="s">{{ s }}</span
+            ><b>{{ subset(s).length }} cases</b><b>{{ money(sum(s)) }}</b
+            ><svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg>
+          </div>
+          <div class="track">
+            <div [class]="s" [style.width.%]="(sum(s) * 100) / (sum('All') || 1)"></div>
+          </div>
+        </button>
+      }
+    </article>
+
+  } @else {
+    @if (tab === 0) {
+      <div class="stats">
+        <button class="hero" (click)="reset()" aria-label="Show all records">
+          <span
+            ><svg aria-hidden="true"><use href="icons.svg#briefcase-business" /></svg> Total disputed
+            value</span
+          >
+          <strong>{{ money(sum('All')) }}</strong><small>{{ rows.length }} cases in total</small>
+        </button>
+        @for (s of statuses.slice(1); track s; let i = $index) {
+          <button [class.active]="filter === s" [attr.aria-pressed]="filter === s" (click)="choose(s)">
+            <span
+              ><i [class]="s">
+                @if (i === 0) {
+                  <svg aria-hidden="true"><use href="icons.svg#inbox" /></svg>
+                } @else if (i === 1) {
+                  <svg aria-hidden="true"><use href="icons.svg#clock-3" /></svg>
+                } @else {
+                  <svg aria-hidden="true"><use href="icons.svg#circle-check" /></svg>
+                }</i
+              >{{ s }}</span
+            >
+            <strong>{{ subset(s).length }}</strong><small>{{ money(sum(s)) }}</small>
+            <div class="track"><div [class]="s" [style.width.%]="percent(s)"></div></div>
+          </button>
+        }
+      </div>
+    }
+    <article>
+      <div class="bar">
+        <h2>
+          Cases <span class="badge">{{ shown.length }}</span>
+        </h2>
+        <div class="viewSwitch">
+          <button
+            aria-label="List view"
+            title="List view"
+            [attr.aria-pressed]="!board"
+            (click)="changeView(false)"
+          >
+            <svg aria-hidden="true"><use href="icons.svg#list" /></svg></button
+          ><button
+            aria-label="Board view"
+            title="Board view"
+            [attr.aria-pressed]="board"
+            (click)="changeView(true)"
+          >
+            <svg aria-hidden="true"><use href="icons.svg#columns-3" /></svg>
+          </button>
+        </div>
+        <div class="filters">
+          <div class="search">
+            <svg aria-hidden="true"><use href="icons.svg#search" /></svg
+            ><input
+              #search
+              type="search"
+              aria-label="Search"
+              placeholder="Search issue or ID"
+              [(ngModel)]="query"
+              (ngModelChange)="page = 0"
+            /><kbd>/</kbd>
+          </div>
+          @if (tab === 0) {
+            <div class="select">
+              <svg aria-hidden="true"><use href="icons.svg#list-filter" /></svg
+              ><select aria-label="Status" [(ngModel)]="filter" (ngModelChange)="page = 0">
+                @for (s of statuses; track s) {
+                  <option [value]="s">{{ s === 'All' ? 'All statuses' : s }}</option>
+                }</select
+              ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
+            </div>
+          }
+          <button class="outline" (click)="export()" [disabled]="!shown.length">
+            <svg aria-hidden="true"><use href="icons.svg#download" /></svg> Export
+          </button>
+        </div>
+      </div>
+      @if (board) {
+        <div class="board">
+          @for (s of lanes; track s) {
+            <section>
+              <div class="lane">
+                <span class="pill" [class]="s">{{ s }}</span
+                ><b>{{ lane(s).length }}</b>
+              </div>
+              @for (r of lane(s); track r.id) {
+                <button (click)="open(r)" class="ticket">
+                  <span class="mono"
+                    >{{ r.id }} <svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg
+                  ></span>
+                  <strong>{{ r.title }}</strong>
+                  <span
+                    >{{ money(r.amount)
+                    }}<small>{{
+                      s === 'Open' ? 'Maker review' : s === 'Review' ? 'Checker decision' : 'Complete'
+                    }}</small></span
+                  >
+                  @if (r.note.startsWith('SLA overdue')) {
+                    <em>Overdue</em>
+                  }
+                </button>
+              } @empty {
+                <p>No cases in this stage</p>
+              }
+            </section>
+          }
+        </div>
+      } @else {
+        <table class="records">
+          <thead>
+            <tr>
+              @for (
+                col of [
+                  ['title', 'Dispute'],
+                  ['id', 'Case ID'],
+                  ['amount', 'Amount'],
+                ];
+                track col[0]
+              ) {
+                <th
+                  [class.num]="col[0] === 'amount'"
+                  [attr.aria-sort]="
+                    sortKey === col[0] ? (direction === 1 ? 'ascending' : 'descending') : 'none'
+                  "
+                >
+                  <button (click)="order(col[0])">
+                    {{ col[1] }}
+                    @if (sortKey !== col[0]) {
+                      <svg aria-hidden="true"><use href="icons.svg#chevrons-up-down" /></svg>
+                    } @else if (direction === 1) {
+                      <svg aria-hidden="true"><use href="icons.svg#arrow-up" /></svg>
+                    } @else {
+                      <svg aria-hidden="true"><use href="icons.svg#arrow-down" /></svg>
+                    }
+                  </button>
+                </th>
+              }
+              <th class="extra">Next action</th>
+              <th class="status">Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of visible; track r.id) {
+              <tr (click)="open(r)">
+                <td>
+                  <button class="entity" [attr.aria-label]="'Open ' + r.id">
+                    <i
+                      ><svg aria-hidden="true"><use [attr.href]="'icons.svg#' + kind(r)" /></svg
+                    ></i>
+                    <span
+                      >{{ r.title }}<small>{{ r.id }}</small></span
+                    >
+                  </button>
+                </td>
+                <td class="mono">{{ r.id }}</td>
+                <td class="num total">{{ money(r.amount) }}</td>
+                <td class="extra">
+                  @if (r.note.startsWith('SLA overdue') && r.status !== 'Resolved') {
+                    <em>Overdue · </em>
+                  }
+                  {{
+                    r.status === 'Open'
+                      ? 'Maker review'
+                      : r.status === 'Review'
+                        ? 'Checker decision'
+                        : 'Complete'
+                  }}
+                </td>
+                <td class="status">
+                  <span class="pill" [class]="r.status">{{ r.status }}</span>
+                </td>
+                <td class="go">
+                  <svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty">
+                  No matching cases. <button (click)="reset(); tab = 0">Show all</button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+        <footer>
+          <span>{{ shown.length ? page * size + 1 : 0 }}–{{ end }} of {{ shown.length }} cases</span>
+          <div>
+            <button aria-label="Previous page" [disabled]="page === 0" (click)="page = page - 1">
+              <svg aria-hidden="true"><use href="icons.svg#chevron-left" /></svg></button
+            >{{ page + 1
+            }}<button aria-label="Next page" [disabled]="end >= shown.length" (click)="page = page + 1">
+              <svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg>
+            </button>
+          </div>
+        </footer>
+      }
+    </article>
+  }
+  <div class="footnote">
+    <svg aria-hidden="true"><use href="icons.svg#shield-check" /></svg> Synthetic data ·
+    {{ preview ? 'Browser preview' : 'Spring Boot sandbox' }} <span>INR · Indian rupee</span>
+  </div>
 </main>
+<dialog #drawer (cancel)="$event.preventDefault(); close()" aria-labelledby="drawerTitle">
+  @if (panel) {
+    <div class="drawerHead">
+      <h2 id="drawerTitle">
+        {{
+          panel === 'record'
+            ? current?.id || 'New case'
+            : panel === 'access'
+              ? 'Case access'
+              : panel === 'import'
+                ? 'Import settlements'
+                : 'Workspace guide'
+        }}
+      </h2>
+      <button aria-label="Close" [disabled]="busy || loading" (click)="close()">
+        <svg aria-hidden="true"><use href="icons.svg#x" /></svg>
+      </button>
+    </div>
+    @if (panel === 'help') {
+      <h3>Dispute management</h3>
+      <p>
+        As a maker, create a case and submit a review note. Use the role menu to switch to checker and
+        resolve it. Public sandbox roles simulate separate users.
+      </p>
+      <p>
+        Use synthetic data only.
+        {{ preview ? 'Changes stay in this browser tab.' : 'Data resets when this demo session ends.' }}
+      </p>
+      <a href="https://github.com/samruddh-birajdar/CaseFlow" target="_blank" rel="noopener"
+        >View source code <svg aria-hidden="true"><use href="icons.svg#arrow-right" /></svg
+      ></a>
+    }
+    @if (panel === 'access') {
+      <p>In the public sandbox, switch between the maker and checker to test both sides of a case.</p>
+      <form (ngSubmit)="applyAccess()">
+        <label
+          >Role<select name="role" [(ngModel)]="draftRole">
+            <option value="maker">Maker · create and review</option>
+            <option value="checker">Checker · resolve</option>
+          </select></label
+        >
+        @if (!preview) {
+          <label
+            >Password for private deployments<input
+              type="password"
+              name="password"
+              [(ngModel)]="draftPassword"
+              placeholder="Leave blank in sandbox"
+              autocomplete="off"
+          /></label>
+        }
+        <button class="primary" [disabled]="loading">Apply role</button>
+      </form>
+    }
+    @if (panel === 'record') {
+      @if (current; as row) {
+        <div class="detail">
+          <span class="pill" [class]="row.status">{{ row.status }}</span>
+          <h3>{{ row.title }}</h3>
+          <strong>{{ money(row.amount) }}</strong>
+          <div class="stages">
+            @for (s of statuses.slice(1); track s) {
+              <span [class.done]="statuses.indexOf(s) <= statuses.indexOf(row.status)">{{ s }}</span>
+            }
+          </div>
+          @if (row.note && !history.length) {
+            <p>{{ row.note }}</p>
+          }
+        </div>
+      }
+      <form (ngSubmit)="save()">
+        @if (creating) {
+          <label
+            >Issue<input
+              name="title"
+              maxlength="60"
+              required
+              [(ngModel)]="title"
+              placeholder="Brief description"
+          /></label>
+        }
+        @if (creating) {
+          <label
+            >Amount (INR)<input type="number" name="amount" placeholder="Whole rupees" [(ngModel)]="amount"
+          /></label>
+        }
+        @if (current?.status !== 'Resolved') {
+          @if (blocked) {
+            <p>This action requires the {{ requiredRole }} role.</p>
+            <button class="outline" type="button" (click)="switchRole()">
+              Switch to {{ requiredRole }}
+            </button>
+          } @else {
+            @if (current) {
+              <label
+                >{{ role === 'maker' ? 'Review' : 'Resolution' }} note<textarea
+                  rows="4"
+                  maxlength="100"
+                  [formControl]="review"
+                  placeholder="Record the reason for your decision"
+                ></textarea>
+              </label>
+            }
+            <button class="primary" [disabled]="busy">
+              {{ creating ? 'Create case' : role === 'maker' ? 'Send for review' : 'Resolve case' }}
+              <svg aria-hidden="true"><use href="icons.svg#arrow-right" /></svg>
+            </button>
+          }
+        }
+        @if (history.length) {
+          <h3>Activity history</h3>
+          @for (event of history; track $index) {
+            <div class="event">
+              <b>{{ event.action }}</b> · {{ event.actor }}
+              @if (event.time) {
+                <small>{{ timestamp(event.time) }}</small>
+              }
+              <p>{{ event.note }}</p>
+            </div>
+          }
+        }
+      </form>
+    }
+    @if (issue) {
+      <div class="notice error" role="alert">{{ issue }}</div>
+    }
+  }
+</dialog>
