@@ -1,0 +1,27 @@
+<header><nav><b><i>C</i> CaseFlow</b><span>{{preview?'Browser preview':'Spring Boot'}} · Synthetic data</span></nav></header>
+<main>
+<small>OPERATIONS &nbsp; / &nbsp; WORKSPACE</small>
+<section><h1>Dispute queue</h1><button (click)="open()">＋ New case</button></section>
+<div class="stats">
+@for(s of statuses.slice(1);track s){
+<button [class.active]="filter===s" (click)="filter=filter===s?'All':s"><span>{{s}}</span><strong>{{count(s)}}</strong><em>{{count(s)}} of {{rows.length}} records</em><div><div [style.width.%]="100*count(s)/(rows.length||1)"></div></div></button>
+}
+</div>
+<article>
+<section><input type="search" placeholder="Search by reference or issue" [(ngModel)]="query" aria-label="Search">
+<select aria-label="Status" [(ngModel)]="filter">@for(s of statuses;track s){<option>{{s}}</option>}</select><button class="light" (click)="export()">↓ CSV</button></section>
+<div class="scroll"><table><thead><tr><th>Reference</th><th>Issue</th><th>Amount</th><th>Status</th><th></th></tr></thead>
+<tbody>@for(r of shown;track r.id){
+<tr (click)="open(r)"><td>{{r.id}}</td><td>{{r.title}}</td><td>₹{{r.amount|number}}</td><td><span [class]="r.status">{{r.status}}</span></td><td><button class="light" [attr.aria-label]="'Open '+r.id">↗</button></td></tr>
+}@empty{<tr><td colspan="5">No matching records</td></tr>}</tbody></table></div>
+<footer>{{shown.length}} of {{rows.length}} records · INR</footer></article>
+@if(!creating&&!current){<p role="status">{{message}}</p>}
+@if(creating||current){
+<aside><form (ngSubmit)="save()">
+<section><h2>{{current?.id||'New case'}}</h2><button class="light" type="button" (click)="close()" [disabled]="busy">Close</button></section>
+@if(current;as row){<h3>{{row.title}} · ₹{{row.amount|number}}</h3><p>{{row.status}} · {{row.note||'No updates yet'}}</p>}
+@if(creating){<label>Issue<input name="title" maxlength="60" [(ngModel)]="title"></label>}
+@if(creating){<label>Amount in whole rupees<input type="number" name="amount" [(ngModel)]="amount"></label><button [disabled]="busy">Create case</button>}@else if(current?.status!=='Resolved'){<label>Review note<input name="note" maxlength="100" [(ngModel)]="note"></label><button [disabled]="busy">{{current?.status==='Open'?'Send for review':'Resolve case'}}</button>}
+<p role="alert">{{message}}</p>
+</form></aside>}
+</main>

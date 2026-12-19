@@ -1,0 +1,6 @@
+services:
+  - type: web
+    name: caseflow-sb24
+    runtime: docker
+    plan: free
+    healthCheckPath: /
