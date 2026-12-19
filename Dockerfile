@@ -10,5 +10,6 @@ COPY --from=ui /ui/dist/desk/browser src/main/resources/static
 RUN mvn -B package
 FROM eclipse-temurin:21-jre
 COPY --from=build /app/target/desk-1.0.jar /app.jar
+ENV DEMO_ENABLED=true
 USER 10001
 CMD ["java","-Xmx256m","-jar","/app.jar"]

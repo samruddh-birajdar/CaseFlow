@@ -7,6 +7,12 @@
 <button [class.active]="filter===s" (click)="filter=filter===s?'All':s"><span>{{s}}</span><strong>{{count(s)}}</strong><em>{{count(s)}} of {{rows.length}} records</em><div><div [style.width.%]="100*count(s)/(rows.length||1)"></div></div></button>
 }
 </div>
+@if(!preview){
+<details open><summary>Case access · {{role}}</summary>
+<p>Public sandbox roles simulate separate users. A password is required for private deployments.</p>
+<select aria-label="Role" [(ngModel)]="role"><option value="maker">Maker · create and review</option><option value="checker">Checker · resolve</option></select>
+<input type="password" aria-label="Password" [(ngModel)]="password" placeholder="Password for private mode">
+<button (click)="load()">Load cases</button></details>}
 <article>
 <section><input type="search" placeholder="Search by reference or issue" [(ngModel)]="query" aria-label="Search">
 <select aria-label="Status" [(ngModel)]="filter">@for(s of statuses;track s){<option>{{s}}</option>}</select><button class="light" (click)="export()">↓ CSV</button></section>
@@ -21,7 +27,7 @@
 <section><h2>{{current?.id||'New case'}}</h2><button class="light" type="button" (click)="close()" [disabled]="busy">Close</button></section>
 @if(current;as row){<h3>{{row.title}} · ₹{{row.amount|number}}</h3><p>{{row.status}} · {{row.note||'No updates yet'}}</p>}
 @if(creating){<label>Issue<input name="title" maxlength="60" [(ngModel)]="title"></label>}
-@if(creating){<label>Amount in whole rupees<input type="number" name="amount" [(ngModel)]="amount"></label><button [disabled]="busy">Create case</button>}@else if(current?.status!=='Resolved'){<label>Review note<input name="note" maxlength="100" [(ngModel)]="note"></label><button [disabled]="busy">{{current?.status==='Open'?'Send for review':'Resolve case'}}</button>}
-<p role="alert">{{message}}</p>
+@if(creating){<label>Amount in whole rupees<input type="number" name="amount" [(ngModel)]="amount"></label><button [disabled]="busy">Create case</button>}@else if(current?.status!=='Resolved'){<label>Review note<input maxlength="100" [formControl]="review"></label><button [disabled]="busy">{{current?.status==='Open'?'Send for review':'Resolve case'}}</button>}
+@for(event of history; track $index){<p>{{event.actor}} · {{event.action}} · {{event.note}}</p>}<p role="alert">{{message}}</p>
 </form></aside>}
 </main>
