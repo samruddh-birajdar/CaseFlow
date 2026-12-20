@@ -5,7 +5,7 @@
       <button [class.selected]="tab === 0" (click)="setTab(0)">
         <svg aria-hidden="true"><use href="icons.svg#inbox" /></svg> Case queue
       </button>
-      <button [class.selected]="tab === 1" (click)="setTab(1)">
+      <button [class.selected]="tab === 1"  (click)="setTab(1)">
         <svg aria-hidden="true"><use href="icons.svg#clipboard-check" /></svg> Review
         <b class="badge">{{ subset('Review').length }}</b>
       </button>
@@ -18,7 +18,7 @@
       ><button aria-label="Help" title="Help" (click)="show('help')">
         <svg aria-hidden="true"><use href="icons.svg#circle-help" /></svg>
       </button>
-      <button class="user" aria-label="Change role" (click)="access()">
+      <button class="user" aria-label="Change role" [disabled]="loading" (click)="access()">
         <b>{{ role === 'maker' ? 'MK' : 'CK' }}</b
         ><span>{{ role }}</span
         ><svg aria-hidden="true"><use href="icons.svg#chevron-down" /></svg>
@@ -47,11 +47,11 @@
         </button>
       } @else {
         @if (tab === 1) {
-          <button class="outline" (click)="access()">
+          <button class="outline" [disabled]="loading" (click)="access()">
             <svg aria-hidden="true"><use href="icons.svg#users-round" /></svg> Change role
           </button>
         }
-        <button class="primary" [disabled]="loading || !rows.length" (click)="open()">
+        <button class="primary" [disabled]="loading || !connected || !rows.length" (click)="open()">
           <svg aria-hidden="true"><use href="icons.svg#plus" /></svg> New case
         </button>
       }
@@ -68,11 +68,18 @@
   @if (!panel && issue) {
     <div class="notice error" role="alert">{{ issue }}<button (click)="load()">Retry</button></div>
   }
-  @if (loading) {
-    <div class="loading" role="status">
-      <svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg> {{ waking ? 'Starting the demo server. This can take about a minute…' : 'Loading workspace…' }}
+  @if (!connected) {
+    <div class="loading startup" role="status">
+      @if (loading) {<svg aria-hidden="true"><use href="icons.svg#rotate-cw" /></svg>}
+      <span>{{ loading ? (waking ? 'The server is waking up. This can take up to two minutes. You can browse sample data while you wait.' : 'Connecting to the server. Showing read-only sample data.') : 'Offline. Sample data is read-only.' }}</span>
+      <a href="?demo=local">Try local demo</a>
     </div>
-  } @else if (tab === 2) {
+  } @else if (preview) {
+    <div class="loading startup">Local demo · Changes stay in this tab.<a href="/">Connect to server</a></div>
+  } @else if (loading) {
+    <div class="loading" role="status">Refreshing workspace…</div>
+  }
+  @if (tab === 2) {
     <article class="report">
       <h2>Disputed amount</h2>
       <strong>{{ money(sum('All')) }}</strong>
@@ -177,7 +184,7 @@
                 ><b>{{ lane(s).length }}</b>
               </div>
               @for (r of lane(s); track r.id) {
-                <button (click)="open(r)" class="ticket">
+                <button (click)="open(r)" class="ticket" [disabled]="!connected || loading">
                   <span class="mono"
                     >{{ r.id }} <svg aria-hidden="true"><use href="icons.svg#chevron-right" /></svg
                   ></span>
@@ -237,7 +244,7 @@
             @for (r of visible; track r.id) {
               <tr (click)="open(r)">
                 <td>
-                  <button class="entity" [attr.aria-label]="'Open ' + r.id">
+                  <button class="entity" [disabled]="!connected || loading" [attr.aria-label]="'Open ' + r.id">
                     <i
                       ><svg aria-hidden="true"><use [attr.href]="'icons.svg#' + kind(r)" /></svg
                     ></i>
@@ -292,7 +299,7 @@
   }
   <div class="footnote">
     <svg aria-hidden="true"><use href="icons.svg#shield-check" /></svg> Synthetic data ·
-    {{ preview ? 'Browser preview' : 'Spring Boot sandbox' }} <span>INR · Indian rupee</span>
+    {{ preview ? 'Local demo' : connected ? 'Spring Boot sandbox' : 'Read-only sample' }} <span>INR · Indian rupee</span>
   </div>
 </main>
 <dialog #drawer (cancel)="$event.preventDefault(); close()" aria-labelledby="drawerTitle">
@@ -309,7 +316,7 @@
                 : 'Workspace guide'
         }}
       </h2>
-      <button aria-label="Close" [disabled]="busy || loading" (click)="close()">
+      <button aria-label="Close" [disabled]="busy" (click)="close()">
         <svg aria-hidden="true"><use href="icons.svg#x" /></svg>
       </button>
     </div>

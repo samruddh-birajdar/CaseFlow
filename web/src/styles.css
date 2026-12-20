@@ -1123,3 +1123,9 @@ em {
   .loading svg { animation: spin 1.2s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
 }
+
+.startup { flex-wrap:wrap; background:var(--wash); color:var(--dark); font-size:13px; }
+.startup span { flex:1 1 250px; }
+.startup a { margin-left:auto; color:inherit; text-decoration:underline; }
+.records .entity:disabled,.board .ticket:disabled { opacity:1; }
+.records tr:has(.entity:disabled) {cursor:default}

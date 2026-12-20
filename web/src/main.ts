@@ -13,8 +13,9 @@ type Row = (typeof seed)[number];
 })
 class App {
   preview =
-    location.protocol === 'file:' || (location.hostname === 'localhost' && location.port === '4201');
-  rows: Row[] = this.preview ? JSON.parse(sessionStorage.getItem('rows') || 'null') || seed : [];
+    location.search === '?demo=local' || location.protocol === 'file:' || (location.hostname === 'localhost' && location.port === '4201');
+  connected = this.preview;
+  rows: Row[] = this.preview ? JSON.parse(sessionStorage.getItem('rows') || 'null') || seed : seed;
   filter = 'All';
   query = '';
   message = '';
@@ -122,13 +123,13 @@ class App {
   waking = false;
   // Only retry initial workspace reads. Never automatically replay a write.
   private async initialRows() {
-    const deadline = Date.now() + 100_000;
+    const deadline = Date.now() + 150_000;
     for (;;) {
       try {
         return await this.api();
       } catch (error) {
-        if (this.rows.length || this.panel || Date.now() >= deadline ||
-            (error instanceof Response && error.status < 500)) throw error;
+        if (this.connected || Date.now() >= deadline ||
+            (error instanceof Response && error.status < 500 && ![408,429].includes(error.status))) throw error;
         this.waking = true;
         await new Promise(resolve => setTimeout(resolve, 4000));
       }
@@ -139,7 +140,10 @@ class App {
     this.loading = true;
     this.issue = '';
     try {
-      if (!this.preview) this.rows = await this.initialRows();
+      if (!this.preview) {
+        this.rows = await this.initialRows();
+        this.connected = true;
+      }
       this.page = 0;
     } catch {
       this.issue = 'Could not load cases. Check your role and password or retry.';
@@ -221,6 +225,7 @@ class App {
   history: { actor: string; action: string; note: string; time?: string }[] = [];
   async token() {
     const res = await fetch('/token', {
+      signal: AbortSignal.timeout(45000),
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ user: this.role, password: this.password }),
@@ -238,12 +243,13 @@ class App {
             headers: { Authorization, 'Content-Type': 'application/json' },
             body: JSON.stringify(command),
           }
-        : { headers: { Authorization } },
+        : { headers: { Authorization }, signal: AbortSignal.timeout(45000) },
     );
     if (!response.ok) throw response;
     return response.json();
   }
   async open(r?: Row) {
+    if (!this.connected || this.loading) return;
     this.review.reset();
     this.history = [];
     this.show('record');
@@ -274,7 +280,7 @@ class App {
     }
   }
   async save() {
-    if (this.busy) return;
+    if (this.busy || !this.connected) return;
     this.issue = '';
     const r = this.current;
     const amount = this.amount || 0;

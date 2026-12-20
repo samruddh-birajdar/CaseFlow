@@ -32,7 +32,7 @@ mvn -Dtest=DeskTest,PostgresIT test
 k6 run load.js
 ```
 
-The public Render instance and default Docker image use embedded H2, reset on restart and support at most 200 records per workspace. Vercel serves Angular and forwards API requests to this Render service through same-origin rewrites. Allow about a minute for the first request after inactivity. The browser-only mode is limited to local previews. Use only synthetic data. For PostgreSQL set DB_URL (JDBC), DB_USER and DB_PASSWORD, or use the local Compose file below. Integration tests require Docker. k6 targets the local sandbox only.
+The public Render instance and default Docker image use embedded H2, reset on restart and support at most 200 records per workspace. Vercel serves Angular and forwards API requests to this Render service through same-origin rewrites. Allow about a minute for the first request after inactivity. Startup shows read-only examples while the server wakes. Use the explicit local demo link to work in this tab without sending records to the API. Local changes are separate from the server. Use only synthetic data. For PostgreSQL set DB_URL (JDBC), DB_USER and DB_PASSWORD, or use the local Compose file below. Integration tests require Docker. k6 targets the local sandbox only.
 
 ```sh
 export DB_PASSWORD="$(openssl rand -hex 24)"
